@@ -15,7 +15,7 @@ class Company(models.Model):
     email=models.EmailField(blank=True,)
     phone=models.CharField(max_length=50,blank=True,)
     address=models.TextField(blank=True,)
-    timezone=models.CharField(max_length=64,default="Africa/nairobi",)
+    timezone=models.CharField(max_length=64,default="Africa/Nairobi",)
     is_active=models.BooleanField(default=True)
     created_at=models.DateTimeField(auto_now_add=True,)
     updated_at=models.DateTimeField(auto_now=True)
@@ -72,7 +72,7 @@ class WorkSchedule(models.Model):
     )
     is_active=models.BooleanField(default=True)
     created_at=models.DateTimeField(auto_now_add=True)
-    updated_at=models.DateTimeField(auto_now_add=True)
+    updated_at=models.DateTimeField(auto_now=True)
         
     def clean(self):
         errors = {}

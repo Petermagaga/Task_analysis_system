@@ -181,6 +181,74 @@ class WorkItemTransitionTests(TestCase):
             self.work_item.status,
             WorkItem.Status.COMPLETED,
         )
+    def test_in_progress_cannot_be_completed_with_active_execution(self):
+        transition_work_item(
+            self.work_item,
+            WorkItem.Status.PLANNED,
+        )
+
+        execution = start_execution(
+            self.work_item,
+            self.user,
+        )
+
+        outcome = create_outcome(
+            self.work_item,
+            self.user,
+            "Machine inspection completed.",
+        )
+        confirm_outcome(outcome)
+
+        with self.assertRaises(ValidationError):
+            transition_work_item(
+                self.work_item,
+                WorkItem.Status.COMPLETED,
+            )
+
+        self.work_item.refresh_from_db()
+
+        self.assertEqual(
+            self.work_item.status,
+            WorkItem.Status.IN_PROGRESS,
+        )
+
+        execution.refresh_from_db()
+
+        self.assertIsNone(execution.ended_at)
+    def test_in_progress_can_be_completed_after_execution_stops(self):
+        transition_work_item(
+            self.work_item,
+            WorkItem.Status.PLANNED,
+        )
+
+        execution = start_execution(
+            self.work_item,
+            self.user,
+        )
+
+        stop_execution(execution)
+
+        outcome = create_outcome(
+            self.work_item,
+            self.user,
+            "Stitching machine repaired and tested.",
+        )
+        confirm_outcome(outcome)
+
+        transition_work_item(
+            self.work_item,
+            WorkItem.Status.COMPLETED,
+        )
+
+        self.work_item.refresh_from_db()
+        execution.refresh_from_db()
+
+        self.assertEqual(
+            self.work_item.status,
+            WorkItem.Status.COMPLETED,
+        )
+
+        self.assertIsNotNone(execution.ended_at)
 
     def test_completed_can_be_reviewed(self):
             transition_work_item(
