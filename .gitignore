@@ -8,3 +8,4 @@ venv/
 
 # Local environment secrets
 .env
+node_modules
