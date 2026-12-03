@@ -444,3 +444,218 @@ class WorkItemAPITests(APITestCase):
             response.status_code,
             status.HTTP_404_NOT_FOUND,
         )
+
+    def test_one_execution_can_support_multiple_outcomes(self):
+        work_item = self.create_test_work_item()
+
+        first_outcome = self.create_test_outcome(work_item)
+        second_outcome = Outcome.objects.create(
+            company=self.company,
+            work_item=work_item,
+            employee=self.employee,
+            description="Replaced the worn drive belt.",
+        )
+
+        execution = self.create_test_execution(work_item)
+
+        first_url = (
+            f"/api/work-items/outcomes/"
+            f"{first_outcome.id}/executions/"
+        )
+        second_url = (
+            f"/api/work-items/outcomes/"
+            f"{second_outcome.id}/executions/"
+        )
+
+        payload = {"execution_id": str(execution.id)}
+
+        first_response = self.client.post(
+            first_url,
+            payload,
+            format="json",
+        )
+        second_response = self.client.post(
+            second_url,
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(
+            first_response.status_code,
+            status.HTTP_200_OK,
+            first_response.data,
+        )
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_200_OK,
+            second_response.data,
+        )
+
+        first_outcome.refresh_from_db()
+        second_outcome.refresh_from_db()
+
+        self.assertTrue(
+            first_outcome.executions.filter(id=execution.id).exists()
+        )
+        self.assertTrue(
+            second_outcome.executions.filter(id=execution.id).exists()
+        )
+        self.assertEqual(execution.outcomes.count(), 2)
+
+
+
+def test_employee_can_start_execution(self):
+    work_item = self.create_test_work_item(
+        status=WorkItem.Status.PLANNED
+    )
+
+    url = (
+        f"/api/work-items/{work_item.id}/executions/start/"
+    )
+
+    response = self.client.post(
+        url,
+        {"notes": "Beginning machine inspection."},
+        format="json",
+    )
+
+    self.assertEqual(
+        response.status_code,
+        status.HTTP_201_CREATED,
+        response.data,
+    )
+
+    execution = WorkExecution.objects.get(
+        work_item=work_item,
+        employee=self.employee,
+    )
+
+    self.assertIsNone(execution.ended_at)
+    self.assertEqual(
+        execution.notes,
+        "Beginning machine inspection.",
+    )
+
+    work_item.refresh_from_db()
+
+    self.assertEqual(
+        work_item.status,
+        WorkItem.Status.IN_PROGRESS,
+    )
+
+def test_employee_cannot_start_second_active_execution(self):
+    first_work_item = self.create_test_work_item(
+        status=WorkItem.Status.PLANNED
+    )
+
+    second_work_item = self.create_test_work_item(
+        title="Update warehouse inventory",
+        status=WorkItem.Status.PLANNED,
+    )
+
+    first_url = (
+        f"/api/work-items/{first_work_item.id}/executions/start/"
+    )
+
+    second_url = (
+        f"/api/work-items/{second_work_item.id}/executions/start/"
+    )
+
+    first_response = self.client.post(
+        first_url,
+        {"notes": "Starting first task."},
+        format="json",
+    )
+
+    self.assertEqual(
+        first_response.status_code,
+        status.HTTP_201_CREATED,
+        first_response.data,
+    )
+
+    second_response = self.client.post(
+        second_url,
+        {"notes": "Starting second task."},
+        format="json",
+    )
+
+    self.assertEqual(
+        second_response.status_code,
+        status.HTTP_400_BAD_REQUEST,
+        second_response.data,
+    )
+
+    self.assertEqual(
+        WorkExecution.objects.filter(
+            employee=self.employee,
+            ended_at__isnull=True,
+        ).count(),
+        1,
+    )
+
+def test_employee_can_restart_after_stopping_execution(self):
+    work_item = self.create_test_work_item(
+        status=WorkItem.Status.PLANNED
+    )
+
+    start_url = (
+        f"/api/work-items/{work_item.id}/executions/start/"
+    )
+
+    first_response = self.client.post(
+        start_url,
+        {"notes": "First inspection."},
+        format="json",
+    )
+
+    self.assertEqual(
+        first_response.status_code,
+        status.HTTP_201_CREATED,
+        first_response.data,
+    )
+
+    first_execution_id = first_response.data["id"]
+
+    stop_url = (
+        f"/api/work-items/executions/"
+        f"{first_execution_id}/stop/"
+    )
+
+    stop_response = self.client.post(
+        stop_url,
+        {},
+        format="json",
+    )
+
+    self.assertEqual(
+        stop_response.status_code,
+        status.HTTP_200_OK,
+        stop_response.data,
+    )
+
+    start_again_response = self.client.post(
+        start_url,
+        {"notes": "Continuing with another execution."},
+        format="json",
+    )
+
+    self.assertEqual(
+        start_again_response.status_code,
+        status.HTTP_201_CREATED,
+        start_again_response.data,
+    )
+
+    self.assertEqual(
+        WorkExecution.objects.filter(
+            employee=self.employee,
+            ended_at__isnull=True,
+        ).count(),
+        1,
+    )
+
+    self.assertEqual(
+        WorkExecution.objects.filter(
+            employee=self.employee,
+        ).count(),
+        2,
+    )

@@ -9,6 +9,8 @@ from work_items.services import (transition_work_item,
                                  stop_execution,confirm_outcome,
                                  create_outcome,attach_execution_to_outcome,WorkExecution)
 
+from django.utils import timezone
+from datetime import timedelta
 
 class WorkItemTransitionTests(TestCase):
 
@@ -343,6 +345,8 @@ class WorkItemTransitionTests(TestCase):
                 WorkItem.Status.PLANNED,
             )
 
+
+
 class WorkExecutionServiceTests(TestCase):
 
     def setUp(self):
@@ -574,29 +578,100 @@ class WorkExecutionServiceTests(TestCase):
                 ),
             )
 
-
-    def test_start_execution_returns_execution_when_already_in_progress(self):
+    def test_start_execution_rejects_second_active_execution(self):
         first_execution = start_execution(
             work_item=self.work_item,
             employee=self.employee,
         )
+
+        with self.assertRaises(ValidationError):
+            start_execution(
+                work_item=self.work_item,
+                employee=self.employee,
+            )
+
+        first_execution.refresh_from_db()
+
+        self.assertIsNone(first_execution.ended_at)
+
+        self.assertEqual(
+            WorkExecution.objects.filter(
+                employee=self.employee,
+                ended_at__isnull=True,
+            ).count(),
+            1,
+        )
+    def test_employee_can_start_new_execution_after_stopping_previous(self):
+        first_execution = start_execution(
+            work_item=self.work_item,
+            employee=self.employee,
+        )
+
+        stop_execution(first_execution)
 
         second_execution = start_execution(
             work_item=self.work_item,
             employee=self.employee,
         )
 
-        self.assertIsNotNone(second_execution)
-        self.assertNotEqual(
-            first_execution.id,
-            second_execution.id,
-        )
+        self.assertIsNotNone(second_execution.pk)
+        self.assertIsNone(second_execution.ended_at)
+
         self.assertEqual(
-            second_execution.work_item,
-            self.work_item,
+            WorkExecution.objects.filter(
+                employee=self.employee,
+                ended_at__isnull=True,
+            ).count(),
+            1,
         )
 
+    def test_one_execution_can_support_multiple_outcomes(self):
+        execution = start_execution(
+            work_item=self.work_item,
+            employee=self.employee,
+        )
 
+        stop_execution(execution)
+
+        outcome_one = create_outcome(
+            work_item=self.work_item,
+            employee=self.employee,
+            description="Inspected the stitching machine.",
+        )
+
+        outcome_two = create_outcome(
+            work_item=self.work_item,
+            employee=self.employee,
+            description="Identified a worn drive belt.",
+        )
+
+        attach_execution_to_outcome(outcome_one, execution)
+        attach_execution_to_outcome(outcome_two, execution)
+
+        self.assertEqual(
+            outcome_one.executions.count(),
+            1,
+        )
+
+        self.assertEqual(
+            outcome_two.executions.count(),
+            1,
+        )
+
+        self.assertIn(
+            execution,
+            outcome_one.executions.all(),
+        )
+
+        self.assertIn(
+            execution,
+            outcome_two.executions.all(),
+        )
+
+        self.assertEqual(
+            execution.outcomes.count(),
+            2,
+        )
 
 class OutcomeServiceTests(TestCase):
 

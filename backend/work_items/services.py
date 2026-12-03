@@ -122,52 +122,69 @@ def transition_work_item(work_item, new_status):
     return work_item
 
 @transaction.atomic
-def start_execution(work_item,employee,started_at=None,notes="",):
-    if work_item.company_id !=employee.company_id:
-        raise ValidationError(
-            {
-                "employee":(
-                    "Employee must belong to the same company"
-                    "as the work item."
-                )
-            }
-        )
-    allowed_statuses={
+def start_execution(work_item, employee, started_at=None, notes=""):
+    # 1. Employee and work item must belong to the same company.
+    if work_item.company_id != employee.company_id:
+        raise ValidationError({
+            "employee": (
+                "Employee must belong to the same company "
+                "as the work item."
+            )
+        })
+
+    # 2. Validate the work item status.
+    allowed_statuses = {
         "PLANNED",
         "IN_PROGRESS",
         "PARTIALLY_COMPLETED",
         "BLOCKED",
     }
+
     if work_item.status not in allowed_statuses:
-        raise ValidationError(
-            {
-                "status":(
-                    f"Cannot start execution for a work item "
-                    f"with status {work_item.status}"
-                )
-            }
-        )
+        raise ValidationError({
+            "status": (
+                f"Cannot start execution for a work item "
+                f"with status {work_item.status}."
+            )
+        })
 
+    # 3. Enforce one active execution per employee.
+    has_active_execution = WorkExecution.objects.filter(
+        employee=employee,
+        ended_at__isnull=True,
+    ).exists()
+
+    if has_active_execution:
+        raise ValidationError({
+            "employee": (
+                "Employee already has an active execution. "
+                "Stop it before starting another execution."
+            )
+        })
+
+    # 4. Set the execution start time.
     if started_at is None:
-        started_at=timezone.now()
+        started_at = timezone.now()
 
-    execution=WorkExecution(
+    # 5. Create the execution.
+    execution = WorkExecution(
         company=work_item.company,
         work_item=work_item,
         employee=employee,
         started_at=started_at,
         notes=notes,
     )
+
     execution.full_clean()
     execution.save()
 
-    if work_item.status !="IN_PROGRESS":
-        transition_work_item(
-            work_item,
-            "IN_PROGRESS",
- 
-        )
+    # 6. Move the work item into IN_PROGRESS if necessary.
+    if work_item.status != "IN_PROGRESS":
+        transition_work_item(work_item, "IN_PROGRESS")
+
     return execution
+
+
 @transaction.atomic
 def stop_execution(execution,ended_at=None,):
 

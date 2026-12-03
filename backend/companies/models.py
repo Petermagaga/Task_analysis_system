@@ -301,6 +301,14 @@ class WorkExecution(models.Model):
     updated_at = models.DateTimeField(
         auto_now=True,
     )
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(ended_at__isnull=True),
+                name="one_active_execution_per_employee",
+            ),
+        ]
 
     def clean(self):
         errors = {}
@@ -332,6 +340,19 @@ class WorkExecution(models.Model):
                 errors["employee"] = (
                     "Employee must belong to the same company "
                     "as the execution."
+                )
+
+
+        if self.employee_id and self.ended_at is None:
+            active_executions = WorkExecution.objects.filter(
+                employee_id=self.employee_id,
+                ended_at__isnull=True,
+            ).exclude(pk=self.pk)
+
+            if active_executions.exists():
+                errors["employee"] = (
+                    "Employee already has an active execution. "
+                    "Stop it before starting another execution."
                 )
 
         if errors:
