@@ -1,5 +1,7 @@
 
 import AppLayout from '../layouts/AppLayout'
+import Button from '../components/ui/Button'
+import Card from '../components/ui/Card'
 import styles from './HomePage.module.css'
 
 function HomePage() {
@@ -20,18 +22,34 @@ function HomePage() {
           </span>
         </div>
 
-        <div className={styles.welcomePanel}>
-          <div className={styles.panelMark}>WI</div>
+        <Card>
+          <div className={styles.welcomeContent}>
+            <div className={styles.panelMark}>WI</div>
 
-          <div>
-            <h2>Your workspace foundation is ready.</h2>
-            <p>
-              This is the central workspace for managing operational
-              activities, tracking execution, recording outcomes and
-              reviewing organizational performance.
-            </p>
+            <div>
+              <h2>Your workspace foundation is ready.</h2>
+              <p>
+                This is the central workspace for managing operational
+                activities, tracking execution, recording outcomes and
+                reviewing organizational performance.
+              </p>
+
+              <div className={styles.buttonGroup}>
+                <Button size="md">
+                  Primary button
+                </Button>
+
+                <Button variant="secondary" size="md">
+                  Secondary button
+                </Button>
+
+                <Button variant="outline" size="md">
+                  Outline button
+                </Button>
+              </div>
+            </div>
           </div>
-        </div>
+        </Card>
       </section>
     </AppLayout>
   )

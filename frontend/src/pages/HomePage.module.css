@@ -92,3 +92,16 @@
     flex-direction: column;
   }
 }
+
+.welcomeContent {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.buttonGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
