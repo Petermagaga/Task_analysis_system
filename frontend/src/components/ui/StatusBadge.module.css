@@ -1,0 +1,74 @@
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sm {
+  min-height: 22px;
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.md {
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 11px;
+}
+
+.draft,
+.archived,
+.unknown {
+  background: #eef1f3;
+  border-color: #dfe5e8;
+  color: #596773;
+}
+
+.planned {
+  background: #eaf1f8;
+  border-color: #d5e2ef;
+  color: #315f87;
+}
+
+.progress {
+  background: #e6f1fa;
+  border-color: #cbdfee;
+  color: #24618e;
+}
+
+.partial {
+  background: #f1ebfa;
+  border-color: #e2d5f3;
+  color: #704b9e;
+}
+
+.blocked,
+.cancelled {
+  background: #fbeaea;
+  border-color: #f1d2d2;
+  color: #a53d3d;
+}
+
+.deferred {
+  background: #fbf2df;
+  border-color: #efdfb9;
+  color: #8a641c;
+}
+
+.completed {
+  background: #e6f4ec;
+  border-color: #cce8d7;
+  color: #26734b;
+}
+
+.reviewed {
+  background: #e3f3f1;
+  border-color: #c9e7e3;
+  color: #08756e;
+}

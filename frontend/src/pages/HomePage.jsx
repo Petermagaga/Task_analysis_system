@@ -3,7 +3,7 @@ import AppLayout from '../layouts/AppLayout'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import styles from './HomePage.module.css'
-
+import StatusBadge from '../components/ui/StatusBadge'
 function HomePage() {
   return (
     <AppLayout>
@@ -50,6 +50,24 @@ function HomePage() {
             </div>
           </div>
         </Card>
+
+        <Card>
+        <h2>Work status components</h2>
+
+        <div className={styles.statusPreview}>
+            <StatusBadge status="DRAFT" />
+            <StatusBadge status="PLANNED" />
+            <StatusBadge status="IN_PROGRESS" />
+            <StatusBadge status="PARTIALLY_COMPLETED" />
+            <StatusBadge status="BLOCKED" />
+            <StatusBadge status="DEFERRED" />
+            <StatusBadge status="COMPLETED" />
+            <StatusBadge status="REVIEWED" />
+            <StatusBadge status="ARCHIVED" />
+            <StatusBadge status="CANCELLED" />
+        </div>
+        </Card>
+
       </section>
     </AppLayout>
   )
