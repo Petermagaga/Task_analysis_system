@@ -13,5 +13,6 @@ urlpatterns = [
 
     #work items
     path("api/work-items/",include("work_items.urls")),
+    path("api/platform/",include("companies.urls")),
 ]
 
