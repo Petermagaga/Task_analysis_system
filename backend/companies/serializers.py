@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from rest_framework import serializers
 
-from .models import Company
+from .models import Company,Department
 
 
 User = get_user_model()
@@ -167,3 +167,58 @@ class InitialAdminResponseSerializer(serializers.ModelSerializer):
             "must_change_password",
         ]
         read_only_fields = fields
+
+
+class DepartmentSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Department
+
+        fields = [
+            "id",
+            "name",
+            "code",
+            "description",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate_name(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "Department name cannot be empty."
+            )
+
+        return value
+
+    def validate_code(self, value):
+        code = value.strip().upper()
+
+        if not code:
+            raise serializers.ValidationError(
+                "Department code cannot be empty."
+            )
+
+        company = self.context["request"].user.company
+
+        duplicate_exists = Department.objects.filter(
+            company=company,
+            code__iexact=code,
+        ).exists()
+
+        if duplicate_exists:
+            raise serializers.ValidationError(
+                "This department code already exists in your company."
+            )
+
+        return code
