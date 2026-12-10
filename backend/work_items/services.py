@@ -423,3 +423,366 @@ def start_execution(work_item, employee, started_at=None, notes=""):
         transition_work_item(work_item, "IN_PROGRESS")
 
     return execution
+
+
+
+COMPANY_ADMIN_EDITABLE_FIELDS = {
+    "first_name",
+    "last_name",
+    "email",
+    "employee_number",
+    "position",
+    "phone",
+    "role",
+    "department",
+}
+
+MANAGER_EDITABLE_FIELDS = {
+    "first_name",
+    "last_name",
+    "position",
+    "phone",
+}
+
+
+def _lock_company_actor(*, actor, allowed_roles):
+    """
+    Refresh and lock the requesting company user.
+
+    Also locks the company so that account lifecycle operations
+    can safely coordinate company-level administrative checks.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise PermissionDenied("Authentication is required.")
+
+    try:
+        locked_actor = User.objects.select_for_update().get(
+            pk=actor.pk
+        )
+    except User.DoesNotExist:
+        raise PermissionDenied("The requesting account is unavailable.")
+
+    if (
+        not locked_actor.is_active
+        or locked_actor.is_superuser
+        or not locked_actor.company_id
+    ):
+        raise PermissionDenied("An active company account is required.")
+
+    if locked_actor.role not in allowed_roles:
+        raise PermissionDenied(
+            "You are not permitted to perform this operation."
+        )
+
+    company = Company.objects.select_for_update().filter(
+        pk=locked_actor.company_id,
+        is_active=True,
+    ).first()
+
+    if company is None:
+        raise PermissionDenied("The company is not active.")
+
+    return locked_actor, company
+
+
+def _lock_company_target(*, target_user_id, company):
+    """
+    Retrieve and lock a user inside the actor's company.
+
+    Deliberately does not expose users from other companies.
+    """
+
+    target = User.objects.select_for_update().filter(
+        pk=target_user_id,
+        company_id=company.pk,
+        is_superuser=False,
+    ).first()
+
+    if target is None:
+        raise PermissionDenied(
+            "This user is not available in your company."
+        )
+
+    return target
+
+
+def _ensure_target_manageable(*, actor, target):
+    """
+    Apply role-specific target account restrictions.
+    """
+
+    if actor.pk == target.pk:
+        raise PermissionDenied(
+            "You cannot manage your own account through this operation."
+        )
+
+    # Company administrators cannot manage other company ADMIN accounts.
+    if target.role == User.Role.ADMIN:
+        raise PermissionDenied(
+            "Company administrator accounts are managed separately."
+        )
+
+    if actor.role == User.Role.ADMIN:
+        return
+
+    if actor.role == User.Role.MANAGER:
+        if (
+            target.role != User.Role.EMPLOYEE
+            or target.department_id != actor.department_id
+        ):
+            raise PermissionDenied(
+                "Managers can manage employees only within their department."
+            )
+
+        return
+
+    raise PermissionDenied(
+        "You are not permitted to manage this account."
+    )
+
+
+def _has_active_execution(employee):
+    return WorkExecution.objects.filter(
+        employee_id=employee.pk,
+        ended_at__isnull=True,
+    ).exists()
+
+
+@transaction.atomic
+def update_company_user(*, actor, target_user_id, changes):
+    """
+    Update a company user.
+
+    ADMIN:
+        Can update employee, supervisor and manager profiles.
+        Can change their role and department.
+
+    MANAGER:
+        Can update limited profile fields of employees
+        in their own department.
+
+    Role or department changes are blocked while an execution
+    is active.
+    """
+
+    actor, company = _lock_company_actor(
+        actor=actor,
+        allowed_roles={
+            User.Role.ADMIN,
+            User.Role.MANAGER,
+        },
+    )
+
+    target = _lock_company_target(
+        target_user_id=target_user_id,
+        company=company,
+    )
+
+    _ensure_target_manageable(
+        actor=actor,
+        target=target,
+    )
+
+    if not changes:
+        raise ValidationError({
+            "detail": "At least one field must be supplied."
+        })
+
+    changes = dict(changes)
+
+    if actor.role == User.Role.ADMIN:
+        allowed_fields = COMPANY_ADMIN_EDITABLE_FIELDS
+    else:
+        allowed_fields = MANAGER_EDITABLE_FIELDS
+
+    unexpected_fields = set(changes) - allowed_fields
+
+    if unexpected_fields:
+        raise PermissionDenied(
+            "You are not permitted to modify one or more supplied fields."
+        )
+
+    # Validate requested role changes.
+    if "role" in changes:
+        if changes["role"] not in COMPANY_ADMIN_ALLOWED_ROLES:
+            raise PermissionDenied(
+                "This role cannot be assigned through company user management."
+            )
+
+    # Department reassignment must remain inside the same company.
+    if "department" in changes:
+        supplied_department = changes["department"]
+
+        department = Department.objects.select_for_update().filter(
+            pk=supplied_department.pk,
+            company=company,
+            is_active=True,
+        ).first()
+
+        if department is None:
+            raise ValidationError({
+                "department": (
+                    "Select an active department in your company."
+                )
+            })
+
+        changes["department"] = department
+
+    # Prevent identity changes that could compromise historical ownership.
+    if "email" in changes:
+        email = User.objects.normalize_email(
+            changes["email"].strip()
+        ).lower()
+
+        if User.objects.filter(
+            email__iexact=email
+        ).exclude(pk=target.pk).exists():
+            raise ValidationError({
+                "email": "This email address is already registered."
+            })
+
+        changes["email"] = email
+
+    # Changes affecting operational responsibility require no active execution.
+    responsibility_changed = (
+        "role" in changes or "department" in changes
+    )
+
+    if responsibility_changed and _has_active_execution(target):
+        raise ValidationError({
+            "detail": (
+                "Role and department changes are not permitted "
+                "while the employee has an active execution. "
+                "Stop the execution first."
+            )
+        })
+
+    for field, value in changes.items():
+        setattr(target, field, value)
+
+    target.full_clean()
+
+    update_fields = sorted(set(changes) | {"updated_at"})
+
+    target.save(update_fields=update_fields)
+
+    return target
+
+
+@transaction.atomic
+def deactivate_company_user(*, actor, target_user_id):
+    """
+    Deactivate an employee, supervisor or manager.
+
+    Permanent deletion is deliberately not supported.
+
+    An account cannot be deactivated while an execution is active.
+    """
+
+    actor, company = _lock_company_actor(
+        actor=actor,
+        allowed_roles={
+            User.Role.ADMIN,
+            User.Role.MANAGER,
+        },
+    )
+
+    target = _lock_company_target(
+        target_user_id=target_user_id,
+        company=company,
+    )
+
+    _ensure_target_manageable(
+        actor=actor,
+        target=target,
+    )
+
+    if not target.is_active:
+        raise ValidationError({
+            "detail": "This account is already inactive."
+        })
+
+    if _has_active_execution(target):
+        raise ValidationError({
+            "detail": (
+                "This account cannot be deactivated while an execution "
+                "is active. Stop the execution first."
+            )
+        })
+
+    target.is_active = False
+
+    target.save(
+        update_fields=[
+            "is_active",
+            "updated_at",
+        ]
+    )
+
+    return target
+
+
+@transaction.atomic
+def reactivate_company_user(*, actor, target_user_id):
+    """
+    Reactivate an inactive employee, supervisor or manager.
+
+    Reactivation is reserved for company administrators.
+    A new password change is required after reactivation.
+    """
+
+    actor, company = _lock_company_actor(
+        actor=actor,
+        allowed_roles={
+            User.Role.ADMIN,
+        },
+    )
+
+    target = _lock_company_target(
+        target_user_id=target_user_id,
+        company=company,
+    )
+
+    _ensure_target_manageable(
+        actor=actor,
+        target=target,
+    )
+
+    if target.is_active:
+        raise ValidationError({
+            "detail": "This account is already active."
+        })
+
+    if not target.department_id or not Department.objects.filter(
+        pk=target.department_id,
+        company=company,
+        is_active=True,
+    ).exists():
+        raise ValidationError({
+            "department": (
+                "The employee must be assigned to an active department "
+                "before reactivation."
+            )
+        })
+
+    if _has_active_execution(target):
+        raise ValidationError({
+            "detail": (
+                "This account has an active execution and cannot "
+                "be reactivated until it is resolved."
+            )
+        })
+
+    target.is_active = True
+    target.must_change_password = True
+
+    target.save(
+        update_fields=[
+            "is_active",
+            "must_change_password",
+            "updated_at",
+        ]
+    )
+
+    return target

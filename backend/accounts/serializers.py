@@ -168,3 +168,73 @@ class CompanyUserReadSerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = fields
+
+
+class CompanyUserUpdateSerializer(serializers.Serializer):
+    """
+    Partial updates for existing company users.
+
+    Actual role and field permissions are enforced by the service.
+    """
+
+    first_name = serializers.CharField(
+        max_length=150,
+        required=False,
+        allow_blank=True,
+    )
+
+    last_name = serializers.CharField(
+        max_length=150,
+        required=False,
+        allow_blank=True,
+    )
+
+    email = serializers.EmailField(required=False)
+
+    employee_number = serializers.CharField(
+        max_length=50,
+        required=False,
+        allow_blank=True,
+    )
+
+    position = serializers.CharField(
+        max_length=150,
+        required=False,
+        allow_blank=True,
+    )
+
+    phone = serializers.CharField(
+        max_length=50,
+        required=False,
+        allow_blank=True,
+    )
+
+    role = serializers.ChoiceField(
+        choices=[
+            choice for choice in User.Role.choices
+            if choice[0] != User.Role.ADMIN
+        ],
+        required=False,
+    )
+
+    department = serializers.PrimaryKeyRelatedField(
+        queryset=Department.objects.none(),
+        required=False,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        request = self.context.get("request")
+
+        if request and request.user.is_authenticated:
+            self.fields["department"].queryset = (
+                Department.objects.filter(
+                    company_id=request.user.company_id,
+                    is_active=True,
+                )
+            )
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
