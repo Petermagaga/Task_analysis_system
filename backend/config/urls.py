@@ -15,5 +15,6 @@ urlpatterns = [
     path("api/work-items/",include("work_items.urls")),
     path("api/platform/",include("companies.urls")),
     path("api/company/", include("companies.company_urls")),
+    path("api/company/", include("accounts.urls")),
 ]
 
