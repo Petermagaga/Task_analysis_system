@@ -673,6 +673,23 @@ class WorkExecutionServiceTests(TestCase):
             2,
         )
 
+    def test_inactive_employee_cannot_start_execution(self):
+        self.employee.is_active = False
+        self.employee.save(update_fields=["is_active"])
+
+        with self.assertRaises(ValidationError):
+            start_execution(
+                work_item=self.work_item,
+                employee=self.employee,
+            )
+
+        self.assertFalse(
+            WorkExecution.objects.filter(
+                employee=self.employee,
+                ended_at__isnull=True,
+            ).exists()
+        )
+
 class OutcomeServiceTests(TestCase):
 
     def setUp(self):
@@ -1082,3 +1099,5 @@ class OutcomeExecutionAssociationTests(TestCase):
             self.outcome.executions.count(),
             2,
         )
+
+

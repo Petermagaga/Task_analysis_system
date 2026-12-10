@@ -2,8 +2,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from companies.models import WorkExecution,Outcome
+from companies.models import WorkExecution,Outcome,WorkItem,Company, Department
+from django.contrib.auth import get_user_model
 
+User = get_user_model()
 STATUS_TRANSITIONS = {
     "DRAFT": {
         "PLANNED",
@@ -314,3 +316,110 @@ def attach_execution_to_outcome(outcome, execution):
     outcome.executions.add(execution)
 
     return outcome
+
+
+@transaction.atomic
+def start_execution(work_item, employee, started_at=None, notes=""):
+    """
+    Start an execution while protecting employee account state.
+
+    Lock order:
+        1. Employee account
+        2. Work item
+
+    Account deactivation and other account lifecycle operations
+    must lock the employee first as well.
+    """
+
+    # 1. Lock and refresh the employee account.
+    try:
+        employee = User.objects.select_for_update().get(
+            pk=employee.pk
+        )
+    except User.DoesNotExist:
+        raise ValidationError({
+            "employee": "Employee account no longer exists."
+        })
+
+    # 2. An inactive account cannot start new executions.
+    if not employee.is_active:
+        raise ValidationError({
+            "employee": "Inactive employees cannot start executions."
+        })
+
+    # 3. The company must still be active.
+    if not employee.company_id or not employee.company.is_active:
+        raise ValidationError({
+            "employee": "Employee's company is not active."
+        })
+
+    # 4. Lock and refresh the work item.
+    try:
+        work_item = WorkItem.objects.select_for_update().get(
+            pk=work_item.pk
+        )
+    except WorkItem.DoesNotExist:
+        raise ValidationError({
+            "work_item": "Work item no longer exists."
+        })
+
+    # 5. Employee and work item must belong to the same company.
+    if work_item.company_id != employee.company_id:
+        raise ValidationError({
+            "employee": (
+                "Employee must belong to the same company "
+                "as the work item."
+            )
+        })
+
+    # 6. Validate work item status.
+    allowed_statuses = {
+        "PLANNED",
+        "IN_PROGRESS",
+        "PARTIALLY_COMPLETED",
+        "BLOCKED",
+    }
+
+    if work_item.status not in allowed_statuses:
+        raise ValidationError({
+            "status": (
+                f"Cannot start execution for a work item "
+                f"with status {work_item.status}."
+            )
+        })
+
+    # 7. Enforce one active execution per employee.
+    has_active_execution = WorkExecution.objects.filter(
+        employee=employee,
+        ended_at__isnull=True,
+    ).exists()
+
+    if has_active_execution:
+        raise ValidationError({
+            "employee": (
+                "Employee already has an active execution. "
+                "Stop it before starting another execution."
+            )
+        })
+
+    # 8. Set execution start time.
+    if started_at is None:
+        started_at = timezone.now()
+
+    # 9. Create execution.
+    execution = WorkExecution(
+        company_id=employee.company_id,
+        work_item=work_item,
+        employee=employee,
+        started_at=started_at,
+        notes=notes,
+    )
+
+    execution.full_clean()
+    execution.save()
+
+    # 10. Transition work item when necessary.
+    if work_item.status != "IN_PROGRESS":
+        transition_work_item(work_item, "IN_PROGRESS")
+
+    return execution
