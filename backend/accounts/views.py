@@ -1,5 +1,28 @@
-from django.shortcuts import render
-
+from django.core.exceptions import (
+    PermissionDenied as DjangoPermissionDenied,
+    ValidationError as DjangoValidationError,
+)
+from rest_framework.exceptions import (
+    APIException,
+    PermissionDenied as DRFPermissionDenied,
+    ValidationError as DRFValidationError,
+)
+from rest_framework.views import APIView
+from accounts.permissions import (
+    CanAccessCompanyUserDirectory,
+    IsActiveCompanyAdmin,
+)
+from .serializers import (
+    CompanyUserCreateSerializer,
+    CompanyUserReadSerializer,
+    CompanyUserUpdateSerializer,
+)
+from .services import (
+    provision_company_user,
+    update_company_user,
+    deactivate_company_user,
+    reactivate_company_user,
+)
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -14,11 +37,6 @@ from rest_framework.response import Response
 from accounts.permissions import CanAccessCompanyUserDirectory
 from companies.permissions import IsActiveCompanyUser
 
-from .serializers import (
-    CompanyUserCreateSerializer,
-    CompanyUserReadSerializer,
-)
-from .services import provision_company_user
 
 
 User = get_user_model()
@@ -131,4 +149,185 @@ class CompanyUserListCreateAPIView(ListCreateAPIView):
         return Response(
             response_serializer.data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+
+class AccountLifecycleConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "The account operation conflicts with existing data."
+    default_code = "account_lifecycle_conflict"
+
+
+def handle_account_service_error(exc):
+    """
+    Convert Django service exceptions to REST API exceptions.
+    """
+
+    if isinstance(exc, DjangoPermissionDenied):
+        raise DRFPermissionDenied(str(exc)) from exc
+
+    if isinstance(exc, DjangoValidationError):
+        if hasattr(exc, "message_dict"):
+            detail = exc.message_dict
+        else:
+            detail = exc.messages
+
+        raise DRFValidationError(detail=detail) from exc
+
+
+def get_company_user_queryset(user):
+    """
+    Restrict account retrieval to the actor's company and department.
+    """
+
+    queryset = User.objects.filter(
+        company_id=user.company_id,
+        is_superuser=False,
+    ).select_related(
+        "department",
+        "created_by",
+    )
+
+    if user.role == User.Role.ADMIN:
+        return queryset
+
+    if (
+        user.role in (
+            User.Role.MANAGER,
+            User.Role.SUPERVISOR,
+        )
+        and user.department_id
+    ):
+        return queryset.filter(
+            department_id=user.department_id,
+        )
+
+    return queryset.none()
+
+
+class CompanyUserDetailAPIView(APIView):
+    """
+    Retrieve and partially update a company user.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanAccessCompanyUserDirectory,
+    ]
+
+    def get_object(self, request, user_id):
+        return get_object_or_404(
+            get_company_user_queryset(request.user),
+            pk=user_id,
+        )
+
+    def get(self, request, user_id):
+        account = self.get_object(request, user_id)
+
+        serializer = CompanyUserReadSerializer(account)
+
+        return Response(serializer.data)
+
+    def patch(self, request, user_id):
+        account = self.get_object(request, user_id)
+
+        serializer = CompanyUserUpdateSerializer(
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            account = update_company_user(
+                actor=request.user,
+                target_user_id=account.pk,
+                changes=serializer.validated_data,
+            )
+
+        except (DjangoPermissionDenied, DjangoValidationError) as exc:
+            handle_account_service_error(exc)
+
+        except IntegrityError as exc:
+            raise AccountLifecycleConflict() from exc
+
+        return Response(
+            CompanyUserReadSerializer(account).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class CompanyUserDeactivateAPIView(APIView):
+    """
+    Deactivate an eligible employee, supervisor or manager.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanAccessCompanyUserDirectory,
+    ]
+
+    def post(self, request, user_id):
+        get_object_or_404(
+            get_company_user_queryset(request.user),
+            pk=user_id,
+        )
+
+        try:
+            account = deactivate_company_user(
+                actor=request.user,
+                target_user_id=user_id,
+            )
+
+        except (DjangoPermissionDenied, DjangoValidationError) as exc:
+            handle_account_service_error(exc)
+
+        return Response(
+            {
+                "message": "Account deactivated successfully.",
+                "user": CompanyUserReadSerializer(account).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class CompanyUserReactivateAPIView(APIView):
+    """
+    Reactivate an account. Company ADMIN only.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        IsActiveCompanyAdmin,
+    ]
+
+    def post(self, request, user_id):
+        get_object_or_404(
+            get_company_user_queryset(request.user),
+            pk=user_id,
+        )
+
+        try:
+            account = reactivate_company_user(
+                actor=request.user,
+                target_user_id=user_id,
+            )
+
+        except (DjangoPermissionDenied, DjangoValidationError) as exc:
+            handle_account_service_error(exc)
+
+        return Response(
+            {
+                "message": (
+                    "Account reactivated successfully. "
+                    "A password change is required."
+                ),
+                "user": CompanyUserReadSerializer(account).data,
+            },
+            status=status.HTTP_200_OK,
         )

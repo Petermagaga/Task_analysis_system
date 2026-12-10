@@ -63,3 +63,24 @@ class CanAccessCompanyUserDirectory(BasePermission):
             User.Role.ADMIN,
             User.Role.MANAGER,
         )
+
+
+class IsActiveCompanyAdmin(BasePermission):
+    """
+    Allows active company administrators only.
+    """
+
+    message = "Only an active company administrator can perform this action."
+
+    def has_permission(self, request, view):
+        user = request.user
+
+        return bool(
+            user
+            and user.is_authenticated
+            and user.is_active
+            and not user.is_superuser
+            and user.company_id
+            and user.role == User.Role.ADMIN
+            and user.company.is_active
+        )
