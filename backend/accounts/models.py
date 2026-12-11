@@ -61,6 +61,10 @@ class User(AbstractUser):
         default=False,
     )
 
+    auth_version=models.PositiveBigIntegerField(
+        default=1,editable=False
+    )
+
     created_by = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
