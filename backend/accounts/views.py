@@ -1,17 +1,29 @@
+
+from django.contrib.auth import get_user_model
 from django.core.exceptions import (
     PermissionDenied as DjangoPermissionDenied,
     ValidationError as DjangoValidationError,
 )
+from django.db import IntegrityError
+from django.shortcuts import get_object_or_404
+
+from rest_framework import status
 from rest_framework.exceptions import (
     APIException,
     PermissionDenied as DRFPermissionDenied,
     ValidationError as DRFValidationError,
 )
+from rest_framework.generics import ListCreateAPIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.views import APIView
+
 from accounts.permissions import (
     CanAccessCompanyUserDirectory,
     IsActiveCompanyAdmin,
 )
+from companies.permissions import IsActiveCompanyUser
+
 from .serializers import (
     CompanyUserCreateSerializer,
     CompanyUserReadSerializer,
@@ -23,20 +35,6 @@ from .services import (
     deactivate_company_user,
     reactivate_company_user,
 )
-
-from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError
-
-from rest_framework import status
-from rest_framework.exceptions import APIException, ValidationError
-from rest_framework.generics import ListCreateAPIView
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-
-from accounts.permissions import CanAccessCompanyUserDirectory
-from companies.permissions import IsActiveCompanyUser
-
 
 
 User = get_user_model()
