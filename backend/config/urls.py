@@ -6,20 +6,24 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
+from accounts.authentication.views import (
+    WorkforceTokenObtainPairView,
+    WorkforceTokenRefreshView,
+)
 
 
 urlpatterns = [
     path("admin/", admin.site.urls),
 
-    # Authentication
+# Authentication
     path(
         "api/auth/token/",
-        TokenObtainPairView.as_view(),
+        WorkforceTokenObtainPairView.as_view(),
         name="token_obtain_pair",
     ),
     path(
         "api/auth/token/refresh/",
-        TokenRefreshView.as_view(),
+        WorkforceTokenRefreshView.as_view(),
         name="token_refresh",
     ),
 
