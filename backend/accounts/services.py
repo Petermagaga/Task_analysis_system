@@ -384,14 +384,25 @@ def update_company_user(*, actor, target_user_id, changes):
             )
         })
 
+
+
     for field, value in changes.items():
         setattr(target, field, value)
 
+    if responsibility_changed:
+        target.auth_version += 1
+
     target.full_clean()
 
+    update_fields = set(changes) | {"updated_at"}
+
+    if responsibility_changed:
+        update_fields.add("auth_version")
+
     target.save(
-        update_fields=sorted(set(changes) | {"updated_at"})
+        update_fields=sorted(update_fields)
     )
+
 
     return target
 
@@ -434,7 +445,18 @@ def deactivate_company_user(*, actor, target_user_id):
             )
         })
 
+
+
     target.is_active = False
+    target.auth_version += 1
+
+    target.save(
+        update_fields=[
+            "is_active",
+            "auth_version",
+            "updated_at",
+        ]
+    )
 
     target.save(
         update_fields=[
@@ -501,8 +523,20 @@ def reactivate_company_user(*, actor, target_user_id):
             )
         })
 
+ 
     target.is_active = True
     target.must_change_password = True
+    target.auth_version += 1
+
+    target.save(
+        update_fields=[
+            "is_active",
+            "must_change_password",
+            "auth_version",
+            "updated_at",
+        ]
+    )
+
 
     target.save(
         update_fields=[
