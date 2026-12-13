@@ -60,9 +60,15 @@ class WorkItemAPITests(APITestCase):
 
         self.url = "/api/work-items/"
 
+
     @staticmethod
     def get_access_token(user):
-        return str(RefreshToken.for_user(user).access_token)
+        refresh = RefreshToken.for_user(user)
+
+        # Include the account's current authentication version.
+        refresh["auth_version"] = user.auth_version
+
+        return str(refresh.access_token)
 
     def valid_payload(self, **overrides):
         payload = {
