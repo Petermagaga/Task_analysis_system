@@ -97,8 +97,11 @@ class ChangeOwnPasswordTests(TestCase):
                 new_password="NewSecurePassword!2026",
             )
 
+
     def test_stale_account_session_cannot_change_password(self):
-        stale_actor = self.employee
+        from django.db import transaction
+
+        stale_actor = User.objects.get(pk=self.employee.pk)
 
         self.employee.auth_version += 1
         self.employee.save(update_fields=["auth_version"])
