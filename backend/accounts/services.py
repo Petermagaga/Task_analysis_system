@@ -569,7 +569,6 @@ def change_own_password(*, actor, current_password, new_password):
         account = (
             User.objects
             .select_for_update()
-            .select_related("company")
             .get(pk=actor.pk)
         )
     except User.DoesNotExist:

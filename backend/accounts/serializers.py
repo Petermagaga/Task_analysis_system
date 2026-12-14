@@ -4,6 +4,9 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 from rest_framework import serializers
+from rest_framework import serializers
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 from companies.models import Department
 
@@ -238,3 +241,58 @@ class CompanyUserUpdateSerializer(serializers.Serializer):
     def validate_email(self, value):
         return value.strip().lower()
 
+class CurrentUserProfileSerializer(serializers.ModelSerializer):
+    company_name = serializers.CharField(
+        source="company.name",
+        read_only=True,
+        allow_null=True,
+    )
+    department_name = serializers.CharField(
+        source="department.name",
+        read_only=True,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            "id",
+            "username",
+            "first_name",
+            "last_name",
+            "email",
+            "employee_number",
+            "role",
+            "position",
+            "phone",
+            "company_id",
+            "company_name",
+            "department_id",
+            "department_name",
+            "must_change_password",
+        ]
+        read_only_fields = fields
+
+
+class ChangeOwnPasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        max_length=128,
+    )
+    new_password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        min_length=12,
+        max_length=128,
+    )
+
+    def validate_new_password(self, value):
+        user = self.context["request"].user
+
+        try:
+            validate_password(value, user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
+        return value
