@@ -550,3 +550,74 @@ def reactivate_company_user(*, actor, target_user_id):
 
 
 
+@transaction.atomic
+def change_own_password(*, actor, current_password, new_password):
+    """
+    Allow an authenticated user to change their own password.
+
+    A successful password change:
+    - Verifies the current password.
+    - Validates the new password.
+    - Clears the forced password-change flag.
+    - Invalidates previously issued authentication tokens.
+    """
+
+    if not actor or not actor.is_authenticated:
+        raise PermissionDenied("Authentication is required.")
+
+    try:
+        account = (
+            User.objects
+            .select_for_update()
+            .select_related("company")
+            .get(pk=actor.pk)
+        )
+    except User.DoesNotExist:
+        raise PermissionDenied("This account is unavailable.")
+
+    if not account.is_active:
+        raise PermissionDenied("This account is inactive.")
+
+    if (
+        not account.is_superuser
+        and (
+            not account.company_id
+            or not account.company.is_active
+        )
+    ):
+        raise PermissionDenied("This company's account is unavailable.")
+
+    # Reject requests authenticated with an outdated session.
+    if account.auth_version != actor.auth_version:
+        raise PermissionDenied(
+            "Your session has expired. Please sign in again."
+        )
+
+    if not account.check_password(current_password):
+        raise ValidationError({
+            "current_password": "The current password is incorrect."
+        })
+
+    if account.check_password(new_password):
+        raise ValidationError({
+            "new_password": (
+                "Your new password must be different from your current password."
+            )
+        })
+
+    validate_password(new_password, user=account)
+
+    account.set_password(new_password)
+    account.must_change_password = False
+    account.auth_version += 1
+
+    account.save(
+        update_fields=[
+            "password",
+            "must_change_password",
+            "auth_version",
+            "updated_at",
+        ]
+    )
+
+    return account
