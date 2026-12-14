@@ -253,6 +253,10 @@ class CurrentUserProfileSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
 
+    company_id = serializers.IntegerField(
+        read_only=True, allow_null=True)
+    department_id = serializers.IntegerField(
+        read_only=True, allow_null=True)
     class Meta:
         model = User
         fields = [

@@ -28,12 +28,16 @@ from .serializers import (
     CompanyUserCreateSerializer,
     CompanyUserReadSerializer,
     CompanyUserUpdateSerializer,
+    CurrentUserProfileSerializer,
+    ChangeOwnPasswordSerializer,
 )
+
 from .services import (
     provision_company_user,
     update_company_user,
     deactivate_company_user,
     reactivate_company_user,
+    change_own_password,
 )
 
 
@@ -326,6 +330,54 @@ class CompanyUserReactivateAPIView(APIView):
                     "A password change is required."
                 ),
                 "user": CompanyUserReadSerializer(account).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+class CurrentUserProfileAPIView(APIView):
+    """
+    Return the authenticated user's own profile.
+
+    Available even when a password change is required.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        serializer = CurrentUserProfileSerializer(request.user)
+
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ChangeOwnPasswordAPIView(APIView):
+    """
+    Allow an authenticated user to change their own password.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangeOwnPasswordSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            change_own_password(
+                actor=request.user,
+                current_password=serializer.validated_data["current_password"],
+                new_password=serializer.validated_data["new_password"],
+            )
+        except (DjangoPermissionDenied, DjangoValidationError) as exc:
+            handle_account_service_error(exc)
+
+        return Response(
+            {
+                "message": (
+                    "Password changed successfully. "
+                    "Please sign in again."
+                )
             },
             status=status.HTTP_200_OK,
         )
