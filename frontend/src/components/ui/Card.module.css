@@ -1,0 +1,21 @@
+
+.card {
+  width: 100%;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.sm {
+  padding: 14px;
+}
+
+.md {
+  padding: 22px;
+}
+
+.lg {
+  padding: 30px;
+}
