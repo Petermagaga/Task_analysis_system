@@ -137,9 +137,8 @@ class CompanyUserListCreateAPIView(ListCreateAPIView):
                 detail = exc.message_dict
             else:
                 detail = exc.messages
-
-            raise ValidationError(detail=detail) from exc
-
+                
+            raise DRFValidationError(detail=detail) from exc
         except IntegrityError as exc:
             raise AccountProvisioningConflict() from exc
 

@@ -1,12 +1,8 @@
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 from rest_framework import serializers
-from rest_framework import serializers
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
 
 from companies.models import Department
 
@@ -253,9 +249,9 @@ class CurrentUserProfileSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
 
-    company_id = serializers.IntegerField(
+    company_id = serializers.UUIDField(
         read_only=True, allow_null=True)
-    department_id = serializers.IntegerField(
+    department_id = serializers.UUIDField(
         read_only=True, allow_null=True)
     class Meta:
         model = User

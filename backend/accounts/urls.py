@@ -6,6 +6,8 @@ from .views import (
     CompanyUserDetailAPIView,
     CompanyUserDeactivateAPIView,
     CompanyUserReactivateAPIView,
+    CurrentUserProfileAPIView,
+    ChangeOwnPasswordAPIView,
 )
 
 
@@ -29,5 +31,16 @@ urlpatterns = [
         "users/<int:user_id>/reactivate/",
         CompanyUserReactivateAPIView.as_view(),
         name="company-user-reactivate",
+    ),
+
+    path(
+        "profile/",
+        CurrentUserProfileAPIView.as_view(),
+        name="current-user-profile",
+    ),
+    path(
+        "change-password/",
+        ChangeOwnPasswordAPIView.as_view(),
+        name="change-own-password",
     ),
 ]
