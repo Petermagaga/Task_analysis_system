@@ -85,3 +85,24 @@ class IsActiveCompanyAdmin(BasePermission):
             and user.company.is_active
         )
 
+class CanUseWorkforceFeatures(BasePermission):
+    """
+    Blocks normal workforce features until a required
+    password change has been completed.
+    """
+
+    message = (
+        "You must change your password before accessing "
+        "workforce features."
+    )
+
+    def has_permission(self, request, view):
+        user = request.user
+
+        if not user or not user.is_authenticated:
+            return False
+
+        if user.is_superuser:
+            return True
+
+        return not user.must_change_password

@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import (
     CanAccessCompanyUserDirectory,
+    CanUseWorkforceFeatures,
     IsActiveCompanyAdmin,
 )
 from companies.permissions import IsActiveCompanyUser
@@ -73,6 +74,7 @@ class CompanyUserListCreateAPIView(ListCreateAPIView):
     permission_classes = [
         IsAuthenticated,
         IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
         CanAccessCompanyUserDirectory,
     ]
 
@@ -137,7 +139,7 @@ class CompanyUserListCreateAPIView(ListCreateAPIView):
                 detail = exc.message_dict
             else:
                 detail = exc.messages
-                
+
             raise DRFValidationError(detail=detail) from exc
         except IntegrityError as exc:
             raise AccountProvisioningConflict() from exc
