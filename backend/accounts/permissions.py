@@ -84,3 +84,4 @@ class IsActiveCompanyAdmin(BasePermission):
             and user.role == User.Role.ADMIN
             and user.company.is_active
         )
+
