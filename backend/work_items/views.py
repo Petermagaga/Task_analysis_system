@@ -6,6 +6,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from companies.permissions import IsActiveCompanyUser
+from accounts.permissions import CanUseWorkforceFeatures
 from companies.models import WorkItem,WorkExecution,Outcome
 from .serializers import WorkItemSerializer,WorkExecutionSerializer,OutcomeSerializer
 from .services import (transition_work_item,
@@ -17,8 +19,11 @@ from .services import (transition_work_item,
 
 class WorkItemListCreateAPIView(generics.ListCreateAPIView):
     serializer_class = WorkItemSerializer
-    permission_classes = [IsAuthenticated]
-
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
+    ]
     def get_queryset(self):
         user = self.request.user
 
@@ -53,7 +58,11 @@ class WorkItemListCreateAPIView(generics.ListCreateAPIView):
 
 
 class WorkItemTransitionAPIView(APIView):
-    permission_classes =[IsAuthenticated]
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
+    ]
 
     def post(self,request,work_item_id):
         user=request.user
@@ -104,8 +113,11 @@ class WorkItemTransitionAPIView(APIView):
 
 
 class WorkExecutionStartAPIView(APIView):
-    permission_classes=[IsAuthenticated]
-
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
+    ]
     def post(self,request,work_item_id):
         user=request.user
 
@@ -146,8 +158,11 @@ class WorkExecutionStartAPIView(APIView):
 
 
 class WorkExecutionStopAPIView(APIView):
-    permission_classes=[IsAuthenticated]
-    
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
+    ]
     def post(self,request,execution_id):
         user=request.user
         queryset=WorkExecution.objects.filter(company_id=user.company_id,)
@@ -176,8 +191,11 @@ class WorkExecutionStopAPIView(APIView):
         )
 
 class WorkItemOutcomeCreateAPIView(APIView):
-    permission_classes =[IsAuthenticated]
-
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
+    ]
     def post(self,request,work_item_id):
         user=request.user
 
@@ -220,7 +238,11 @@ class WorkItemOutcomeCreateAPIView(APIView):
         )
 
 class OutcomeConfirmAPIView(APIView):
-    permission_classes=[IsAuthenticated]
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
+    ]
 
     def post(self,request,outcome_id):
         user=request.user
@@ -251,8 +273,11 @@ class OutcomeConfirmAPIView(APIView):
         )
 
 class OutcomeExecutionAssociationAPIView(APIView):
-    permission_classes = [IsAuthenticated]
-
+    permission_classes = [
+        IsAuthenticated,
+        IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
+    ]
     def post(self, request, outcome_id):
 
         user = request.user

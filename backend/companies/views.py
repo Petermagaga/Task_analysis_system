@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.generics import ListCreateAPIView
 
-from accounts.permissions import IsActivePlatformSuperuser
+from accounts.permissions import IsActivePlatformSuperuser,CanUseWorkforceFeatures
 
 from .serializers import (
     CompanyProvisioningSerializer,
@@ -106,6 +106,7 @@ class CompanyDepartmentListCreateAPIView(ListCreateAPIView):
     permission_classes = [
         IsAuthenticated,
         IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
         CanReadDepartmentsAndAdminWrite,
     ]
 

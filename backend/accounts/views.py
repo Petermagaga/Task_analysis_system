@@ -217,6 +217,7 @@ class CompanyUserDetailAPIView(APIView):
     permission_classes = [
         IsAuthenticated,
         IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
         CanAccessCompanyUserDirectory,
     ]
 
@@ -271,6 +272,7 @@ class CompanyUserDeactivateAPIView(APIView):
     permission_classes = [
         IsAuthenticated,
         IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
         CanAccessCompanyUserDirectory,
     ]
 
@@ -306,6 +308,7 @@ class CompanyUserReactivateAPIView(APIView):
     permission_classes = [
         IsAuthenticated,
         IsActiveCompanyUser,
+        CanUseWorkforceFeatures,
         IsActiveCompanyAdmin,
     ]
 
