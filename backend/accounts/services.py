@@ -458,13 +458,8 @@ def deactivate_company_user(*, actor, target_user_id):
         ]
     )
 
-    target.save(
-        update_fields=[
-            "is_active",
-            "updated_at",
-        ]
-    )
 
+    
     return target
 
 
@@ -533,15 +528,6 @@ def reactivate_company_user(*, actor, target_user_id):
             "is_active",
             "must_change_password",
             "auth_version",
-            "updated_at",
-        ]
-    )
-
-
-    target.save(
-        update_fields=[
-            "is_active",
-            "must_change_password",
             "updated_at",
         ]
     )

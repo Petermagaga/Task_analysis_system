@@ -286,3 +286,62 @@ class CompanyUserLifecycleServiceTests(TestCase):
         other_employee.refresh_from_db()
 
         self.assertTrue(other_employee.is_active)
+
+
+
+    def test_role_change_increments_auth_version(self):
+        original_version = self.employee.auth_version
+
+        updated = update_company_user(
+            actor=self.company_admin,
+            target_user_id=self.employee.pk,
+            changes={"role": User.Role.SUPERVISOR},
+        )
+
+        self.assertEqual(
+            updated.auth_version,
+            original_version + 1,
+        )
+
+    def test_department_change_increments_auth_version(self):
+        original_version = self.employee.auth_version
+
+        updated = update_company_user(
+            actor=self.company_admin,
+            target_user_id=self.employee.pk,
+            changes={"department": self.finance},
+        )
+
+        self.assertEqual(
+            updated.auth_version,
+            original_version + 1,
+        )
+
+    def test_deactivation_increments_auth_version(self):
+        original_version = self.employee.auth_version
+
+        updated = deactivate_company_user(
+            actor=self.company_admin,
+            target_user_id=self.employee.pk,
+        )
+
+        self.assertEqual(
+            updated.auth_version,
+            original_version + 1,
+        )
+
+    def test_reactivation_increments_auth_version(self):
+        self.employee.is_active = False
+        self.employee.save(update_fields=["is_active"])
+
+        original_version = self.employee.auth_version
+
+        updated = reactivate_company_user(
+            actor=self.company_admin,
+            target_user_id=self.employee.pk,
+        )
+
+        self.assertEqual(
+            updated.auth_version,
+            original_version + 1,
+        )
