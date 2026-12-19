@@ -3,7 +3,6 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.utils import timezone
-
 from companies.models import (
     Company,
     Department,
@@ -398,6 +397,7 @@ class CompanyUserLifecycleServiceTests(TestCase):
             actor=self.company_admin,
             target_user_id=self.employee.pk,
         )
+
 
         self.assertEqual(
             updated.auth_version,
