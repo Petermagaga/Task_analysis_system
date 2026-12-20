@@ -67,6 +67,7 @@ class CompanyUserListCreateAPIView(ListCreateAPIView):
     ADMIN:
         Creates employees, supervisors and managers.
 
+        
     MANAGER:
         Creates employees in their own department.
     """
@@ -164,7 +165,8 @@ class AccountLifecycleConflict(APIException):
 
 def handle_account_service_error(exc):
     """
-    Convert Django service exceptions to REST API exceptions.
+    Convert Django service 
+    exceptions to REST API exceptions.
     """
 
     if isinstance(exc, DjangoPermissionDenied):
@@ -293,7 +295,8 @@ class CompanyUserDeactivateAPIView(APIView):
 
         return Response(
             {
-                "message": "Account deactivated successfully.",
+                "message": "Account deactivated "
+                "successfully.",
                 "user": CompanyUserReadSerializer(account).data,
             },
             status=status.HTTP_200_OK,
@@ -302,7 +305,8 @@ class CompanyUserDeactivateAPIView(APIView):
 
 class CompanyUserReactivateAPIView(APIView):
     """
-    Reactivate an account. Company ADMIN only.
+    Reactivate an account. 
+    Company ADMIN only.
     """
 
     permission_classes = [
