@@ -26,6 +26,7 @@ class User(AbstractUser):
     )
 
     company = models.ForeignKey(
+
         "companies.Company",
         on_delete=models.PROTECT,
         related_name="users",
@@ -34,6 +35,7 @@ class User(AbstractUser):
     )
 
     department = models.ForeignKey(
+        
         "companies.Department",
         on_delete=models.PROTECT,
         related_name="users",

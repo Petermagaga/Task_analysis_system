@@ -5,8 +5,6 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-
 SECRET_KEY = 'django-insecure-(hv9szrdu(l43l*zcmuc14sgh-s!)-7_h#j%6s^(zmbmzyzc@v'
 
 
@@ -15,7 +13,7 @@ DEBUG = True
 ALLOWED_HOSTS = []
 
 
-
+#apps
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -31,6 +29,7 @@ INSTALLED_APPS = [
 
 ]
 
+#middleware
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -63,6 +62,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 load_dotenv()
 
+#Databases
 DATABASES = {
     'default': dj_database_url.config(
         default=os.getenv('DATABASE_URL'),
@@ -70,6 +70,8 @@ DATABASES = {
         ssl_require=True
     )
 }
+
+
 
 AUTH_PASSWORD_VALIDATORS = [
     {
