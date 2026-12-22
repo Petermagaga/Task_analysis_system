@@ -27,10 +27,7 @@ class IsActiveCompanyUser(BasePermission):
 
 
 class CanReadDepartmentsAndAdminWrite(BasePermission):
-    """
-    All active company users may read their permitted department records.
-    Only company administrators may create departments.
-    """
+
 
     message = "Only a company administrator can create departments."
 

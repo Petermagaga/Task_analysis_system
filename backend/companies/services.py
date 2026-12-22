@@ -12,10 +12,6 @@ User = get_user_model()
 @transaction.atomic
 def provision_company(*, company_data, initial_admin_data, actor):
     """
-    Create a company and its initial administrator atomically.
-
-    Only an active platform superuser may perform this operation.
-
     If administrator creation fails, company creation is rolled back.
     """
 
