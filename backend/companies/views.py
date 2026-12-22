@@ -91,15 +91,6 @@ class PlatformCompanyProvisioningAPIView(APIView):
 
 
 class CompanyDepartmentListCreateAPIView(ListCreateAPIView):
-    """
-    Lists departments within the authenticated user's company.
-
-    Company ADMIN:
-        Can list every active department and create departments.
-
-    Other company users:
-        Can only see their own active department.
-    """
 
     serializer_class = DepartmentSerializer
 
