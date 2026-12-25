@@ -26,18 +26,14 @@ class WorkforceTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
-
-        # Every token pair carries the current account version.
         token["auth_version"] = user.auth_version
-
         return token
 
     def validate(self, attrs):
         data = super().validate(attrs)
-
         user = self.user
 
-        # Platform superusers do not need company membership.
+        # Platform superusers do not require company membership.
         # Ordinary users must belong to an active company.
         if not user.is_superuser:
             if not user.company_id or not user.company.is_active:
@@ -77,7 +73,7 @@ class WorkforceTokenObtainPairSerializer(TokenObtainPairSerializer):
 class WorkforceTokenRefreshSerializer(TokenRefreshSerializer):
     """
     Refresh serializer that checks account existence,
-    activation and authentication version.
+    activation, company availability and authentication version.
     """
 
     def validate(self, attrs):
@@ -87,7 +83,9 @@ class WorkforceTokenRefreshSerializer(TokenRefreshSerializer):
             user_id = refresh.get(api_settings.USER_ID_CLAIM)
 
             if user_id is None:
-                raise InvalidToken("Token does not identify an account.")
+                raise InvalidToken(
+                    "Token does not identify an account."
+                )
 
             user = User._default_manager.select_related(
                 "company"
@@ -113,13 +111,10 @@ class WorkforceTokenRefreshSerializer(TokenRefreshSerializer):
         if not user.is_active:
             raise InvalidToken("This account is inactive.")
 
-        if (
-            not user.is_superuser
-            and (
-                not user.company_id
-                or not user.company.is_active
-            )
-        ):
-            raise InvalidToken("This company's account is inactive.")
+        if not user.is_superuser:
+            if not user.company_id or not user.company.is_active:
+                raise InvalidToken(
+                    "Your company's account is unavailable."
+                )
 
         return super().validate(attrs)

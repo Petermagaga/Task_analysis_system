@@ -32,7 +32,6 @@ urlpatterns = [
         CompanyUserReactivateAPIView.as_view(),
         name="company-user-reactivate",
     ),
-
     path(
         "profile/",
         CurrentUserProfileAPIView.as_view(),
