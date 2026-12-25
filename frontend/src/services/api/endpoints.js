@@ -5,9 +5,13 @@ const API_ENDPOINTS = {
     refresh: 'auth/token/refresh/',
   },
 
+  profile: {
+    current: 'company/profile/',
+    changePassword: 'company/change-password/',
+  },
+
   workItems: {
     list: 'work-items/',
-    
     detail: (id) => `work-items/${id}/`,
     transition: (id) => `work-items/${id}/transition/`,
     startExecution: (id) => `work-items/${id}/executions/start/`,
