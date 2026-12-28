@@ -2,7 +2,9 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
 import HomePage from '../pages/HomePage'
 import NotFoundPage from '../pages/NotFoundPage'
+
 import LoginPage from '../features/auth/pages/LoginPage'
+import ChangePasswordPage from '../features/auth/pages/ChangePasswordPage'
 
 import GuestRoute from './GuestRoute'
 import ProtectedRoute from './ProtectedRoute'
@@ -11,12 +13,21 @@ function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Routes for unauthenticated users */}
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
         </Route>
 
-        {/* Authenticated workforce routes */}
+        <Route
+          element={
+            <ProtectedRoute allowForcedPasswordChange />
+          }
+        >
+          <Route
+            path="/change-password"
+            element={<ChangePasswordPage />}
+          />
+        </Route>
+
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<HomePage />} />
         </Route>
