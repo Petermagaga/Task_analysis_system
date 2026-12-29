@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 
 import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
@@ -37,8 +37,12 @@ function getLoginError(error) {
 
 function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { login } = useAuth()
+
   const [serverError, setServerError] = useState('')
+
+  const successMessage = location.state?.message
 
   const {
     register,
@@ -94,6 +98,15 @@ function LoginPage() {
               Enter your account credentials to continue.
             </p>
           </div>
+
+          {successMessage && (
+            <div
+              className={styles.successMessage}
+              role="status"
+            >
+              {successMessage}
+            </div>
+          )}
 
           <form
             className={styles.form}

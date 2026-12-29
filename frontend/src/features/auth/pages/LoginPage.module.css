@@ -96,6 +96,18 @@
   font-size: 13px;
 }
 
+
+.successMessage {
+  padding: var(--space-3);
+  margin-bottom: var(--space-5);
+  border: 1px solid rgba(8, 126, 120, 0.2);
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  background: rgba(8, 126, 120, 0.06);
+  font-size: 13px;
+}
+
+
 .securityNote {
   margin: var(--space-6) 0 0;
   color: var(--color-text-muted);
