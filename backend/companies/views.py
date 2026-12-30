@@ -17,9 +17,11 @@ from .serializers import (
     CompanyProvisioningSerializer,
     CompanyProvisioningResponseSerializer,
     InitialAdminResponseSerializer,
+    ExistingCompanyAdminProvisioningSerializer
 )
-from .services import provision_company
-from .models import Department
+from .services import ( provision_company,
+                       provision_company_admin)
+from .models import Department,Company
 from .permissions import (
     IsActiveCompanyUser,CanReadDepartmentsAndAdminWrite,
 )
@@ -89,6 +91,113 @@ class PlatformCompanyProvisioningAPIView(APIView):
             status=status.HTTP_201_CREATED,
         )
 
+class PlatformCompanyAdminProvisioningAPIView(APIView):
+    """
+    Creates a Company ADMIN for an existing company.
+
+    Restricted to active Django platform superusers.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        IsActivePlatformSuperuser,
+    ]
+
+    def post(self, request):
+        serializer = ExistingCompanyAdminProvisioningSerializer(
+            data=request.data
+        )
+        serializer.is_valid(raise_exception=True)
+
+        validated_data = serializer.validated_data
+
+        try:
+            company = Company.objects.get(
+                pk=validated_data["company_id"]
+            )
+
+            administrator = provision_company_admin(
+                company=company,
+                initial_admin_data=validated_data["initial_admin"],
+                actor=request.user,
+            )
+
+        except DjangoValidationError as exc:
+            if hasattr(exc, "message_dict"):
+                detail = exc.message_dict
+            else:
+                detail = exc.messages
+
+            raise ValidationError(detail=detail) from exc
+
+        except IntegrityError as exc:
+            raise ProvisioningConflict() from exc
+
+        return Response(
+            {
+                "message": (
+                    "Company administrator created successfully."
+                ),
+                "admin": InitialAdminResponseSerializer(
+                    administrator
+                ).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+class PlatformCompanyAdminProvisioningAPIView(APIView):
+    """
+    Creates a Company ADMIN for an existing company.
+
+    Restricted to active Django platform superusers.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        IsActivePlatformSuperuser,
+    ]
+
+    def post(self, request):
+        serializer = ExistingCompanyAdminProvisioningSerializer(
+            data=request.data
+        )
+        serializer.is_valid(raise_exception=True)
+
+        validated_data = serializer.validated_data
+
+        try:
+            company = Company.objects.get(
+                pk=validated_data["company_id"]
+            )
+
+            administrator = provision_company_admin(
+                company=company,
+                initial_admin_data=validated_data["initial_admin"],
+                actor=request.user,
+            )
+
+        except DjangoValidationError as exc:
+            if hasattr(exc, "message_dict"):
+                detail = exc.message_dict
+            else:
+                detail = exc.messages
+
+            raise ValidationError(detail=detail) from exc
+
+        except IntegrityError as exc:
+            raise ProvisioningConflict() from exc
+
+        return Response(
+            {
+                "message": (
+                    "Company administrator created successfully."
+                ),
+                "admin": InitialAdminResponseSerializer(
+                    administrator
+                ).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 class CompanyDepartmentListCreateAPIView(ListCreateAPIView):
     """

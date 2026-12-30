@@ -127,6 +127,28 @@ class InitialCompanyAdminSerializer(serializers.Serializer):
         return attrs
 
 
+class ExistingCompanyAdminProvisioningSerializer(
+    serializers.Serializer
+):
+    company_id = serializers.UUIDField()
+
+    initial_admin = InitialCompanyAdminSerializer()
+
+    def validate_company_id(self, value):
+        try:
+            company = Company.objects.get(pk=value)
+        except Company.DoesNotExist:
+            raise serializers.ValidationError(
+                "The requested company does not exist."
+            )
+
+        if not company.is_active:
+            raise serializers.ValidationError(
+                "Cannot provision an administrator for an inactive company."
+            )
+
+        return value
+
 class CompanyProvisioningSerializer(serializers.Serializer):
 
     company = CompanyProvisioningDetailsSerializer()
@@ -222,3 +244,5 @@ class DepartmentSerializer(serializers.ModelSerializer):
             )
 
         return code
+    
+    
