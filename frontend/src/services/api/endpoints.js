@@ -13,8 +13,6 @@ const API_ENDPOINTS = {
   workItems: {
     list: 'work-items/',
     detail: (id) => `work-items/${id}/`,
-    transition: (id) => `work-items/${id}/transition/`,
-    startExecution: (id) => `work-items/${id}/executions/start/`,
   },
 
   executions: {
