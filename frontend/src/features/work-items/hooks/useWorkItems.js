@@ -1,12 +1,18 @@
-
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import workItemsApi from '../api/workItemsApi'
 
-function useWorkItems() {
-  return useQuery({
-    queryKey: ['work-items'],
-    queryFn: () => workItemsApi.getWorkItems(),
+function useCreateWorkItem() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: workItemsApi.createWorkItem,
+
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['work-items'],
+      })
+    },
   })
 }
 
-export default useWorkItems
+export default useCreateWorkItem
