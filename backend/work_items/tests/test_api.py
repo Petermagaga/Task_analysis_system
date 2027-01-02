@@ -226,13 +226,21 @@ class WorkItemAPITests(APITestCase):
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_201_CREATED,
         )
 
-        self.assertFalse(
-            WorkItem.objects.filter(
-                title="Repair stitching machine"
-            ).exists()
+        work_item = WorkItem.objects.get(
+            id=response.data["id"]
+        )
+
+        self.assertEqual(
+            work_item.department_id,
+            self.employee.department_id,
+        )
+
+        self.assertNotEqual(
+            work_item.department_id,
+            self.other_department.id,
         )
 
     def test_owner_cannot_be_changed_by_submitting_another_user_id(self):

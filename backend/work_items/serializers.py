@@ -74,16 +74,6 @@ class WorkItemSerializer(serializers.ModelSerializer):
 
         return attrs
 
-    def to_internal_value(self, data):
-        if "department" in data:
-            raise serializers.ValidationError({
-                "department": (
-                    "Department is assigned automatically "
-                    "from your account."
-                )
-            })
-
-        return super().to_internal_value(data)
     
 class WorkExecutionSerializer(serializers.ModelSerializer):
     duration_seconds=serializers.SerializerMethodField()
