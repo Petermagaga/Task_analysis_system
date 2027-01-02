@@ -21,43 +21,42 @@ class WorkItemSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "id",
+            "department",
             "status",
             "created_at",
             "updated_at",
         ]
 
-    def validate_department(self, department):
+    def validate(self, attrs):
         request = self.context.get("request")
 
-        if request is None:
-            return department
+        if request is not None:
+            user = request.user
 
-        user = request.user
+            if user.department_id is None:
+                raise serializers.ValidationError({
+                    "department": (
+                        "Your account must have a department before "
+                        "you can create a work item."
+                    )
+                })
 
-        if department.company_id != user.company_id:
-            raise serializers.ValidationError(
-                "You can only use a department in your company."
-            )
+            department = user.department
 
-        if not department.is_active:
-            raise serializers.ValidationError(
-                "You cannot assign work to an inactive department."
-            )
+            if department.company_id != user.company_id:
+                raise serializers.ValidationError({
+                    "department": (
+                        "Your department must belong to your company."
+                    )
+                })
 
-        if user.department_id is None:
-            raise serializers.ValidationError(
-                "Your account must have a department before "
-                "you can create a work item."
-            )
+            if not department.is_active:
+                raise serializers.ValidationError({
+                    "department": (
+                        "You cannot create work in an inactive department."
+                    )
+                })
 
-        if department.id != user.department_id:
-            raise serializers.ValidationError(
-                "You can only create work items in your own department."
-            )
-
-        return department
-
-    def validate(self, attrs):
         planned_at = attrs.get("planned_at")
         due_at = attrs.get("due_at")
 
@@ -75,6 +74,17 @@ class WorkItemSerializer(serializers.ModelSerializer):
 
         return attrs
 
+    def to_internal_value(self, data):
+        if "department" in data:
+            raise serializers.ValidationError({
+                "department": (
+                    "Department is assigned automatically "
+                    "from your account."
+                )
+            })
+
+        return super().to_internal_value(data)
+    
 class WorkExecutionSerializer(serializers.ModelSerializer):
     duration_seconds=serializers.SerializerMethodField()
 
